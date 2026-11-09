@@ -15,7 +15,7 @@ namespace {
 	}
 
 	bool sameMonth(const Date& a, const Date& b) {
-		return a.year == b.year && a.month == b.month;
+		return a.year == b.year && a.month ==b.month;
 	}
 
 	constexpr const char* kIncome = "income";
@@ -23,7 +23,7 @@ namespace {
 }
 
 int FinanceManager::addTransaction(const Transaction& transaction) {
-	if (transaction.type != kIncome && transaction.type != kExpense)
+	if (transaction.type != kIncome && transaction.type != kExpense) 
 		throw std::invalid_argument("Transaction.type must be 'income' or 'expense'");
 
 	Transaction copy = transaction;
@@ -44,7 +44,13 @@ bool FinanceManager::updateTransaction(const Transaction& transaction) {
 	return true;
 }
 
-// bool FinanceManager::removeTransaction(int id){}
+bool FinanceManager::removeTransaction(int id) {
+	auto it = std::remove_if(transactions_.begin(), transactions_.end(),
+		[&](const Transaction& x) { return x.id == id; });
+	if (it == transactions_.end()) return false;
+	transactions_.erase(it, transactions_.end());
+	return true;
+}
 
 std::optional<Transaction> FinanceManager::getTransaction(int id) const {
 	auto it = std::find_if(transactions_.begin(), transactions_.end(),
@@ -72,6 +78,11 @@ std::vector<Transaction> FinanceManager::getTransactionByCategory(int categoryId
 		if (transaction.categoryId == categoryId)
 			result.push_back(transaction);
 	return result;
+}
+
+void FinanceManager::addLoadedTransaction(const Transaction& t) {
+	transactions_.push_back(t);
+	if (t.id >= nextTransactionId) nextTransactionId = t.id + 1;
 }
 
 int FinanceManager::addCategory(const Category& category) {
@@ -131,6 +142,11 @@ std::vector<Category> FinanceManager::getCategoriesByType(std::string type) cons
 		if (category.type == type)
 			result.push_back(category);
 	return result;
+}
+
+void FinanceManager::addLoadedCategory(const Category& c) {
+	categories_.push_back(c);
+	if (c.id >= nextCategoryId) nextCategoryId = c.id + 1;
 }
 
 void FinanceManager::setBudget(const Budget& budget) {

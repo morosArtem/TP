@@ -19,12 +19,14 @@ private:
 public: 
 	int addTransaction(const Transaction& transaction);
 	bool updateTransaction(const Transaction& transaction);
-	// bool removeTransaction(int id);
+	bool removeTransaction(int id);
 
 	std::optional<Transaction> getTransaction(int id) const;
 	std::vector<Transaction> getAllTransaction() const;
 	std::vector<Transaction> getTransactionInRange(const Date& from, const Date& to) const;
 	std::vector<Transaction> getTransactionByCategory(int CategoryId) const;
+
+	void addLoadedTransaction(const Transaction& t);
 
 	int addCategory(const Category& category);
 	bool updateCategory(const Category& category);
@@ -34,6 +36,8 @@ public:
 	std::vector<Category> getAllCategories() const;
 	std::vector<Category> getCategoriesByType(std::string type) const;
 
+	void addLoadedCategory(const Category& c);
+
 	void setBudget(const Budget& budget);
 	bool removeBudget(int categoryId);
 
@@ -41,8 +45,8 @@ public:
 	std::vector<Budget> getAllBudget() const;
 
 	int getBalance() const;
-	int getBalanceInRange(const Date& from, const Date& to);
-	int getTotalByCategory(int categoryId, const Date& from, const Date& to);
+	int getBalanceInRange(const Date& from, const Date& to) const;
+	int getTotalByCategory(int categoryId, const Date& from, const Date& to) const;
 
 	int getTotalIncome(const Date& from, const Date& to) const;
 	int getTotalExpense(const Date& from, const Date& to) const;
