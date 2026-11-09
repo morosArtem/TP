@@ -1,6 +1,6 @@
 # TP
 Архитектура
-TP/
+helper-app/
 ├── CMakeLists.txt
 ├── src/
 │   ├── main.cpp                  // точка входа, wxApp
