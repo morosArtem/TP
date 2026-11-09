@@ -1,6 +1,7 @@
 # TP
 Архитектура
-helper-app/
+```text
+TP/
 ├── CMakeLists.txt
 ├── src/
 │   ├── main.cpp                  // точка входа, wxApp
@@ -37,3 +38,4 @@ helper-app/
 │   └── ...
 └── resources/
     └── icons/
+```
