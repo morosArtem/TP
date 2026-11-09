@@ -41,8 +41,8 @@ public:
 	std::vector<Budget> getAllBudget() const;
 
 	int getBalance() const;
-	int getBalanceInRange(const Date& from, const Date& to);
-	int getTotalByCategory(int categoryId, const Date& from, const Date& to);
+	int getBalanceInRange(const Date& from, const Date& to) const;
+	int getTotalByCategory(int categoryId, const Date& from, const Date& to) const;
 
 	int getTotalIncome(const Date& from, const Date& to) const;
 	int getTotalExpense(const Date& from, const Date& to) const;
