@@ -8,6 +8,14 @@
 #include <vector>
 
 class FinanceManager {
+private: 
+	std::vector<Transaction> transactions_;
+	std::vector<Category> categories_;
+	std::vector<Budget> budgets_;
+
+	int nextTransactionId = 1;
+	int nextCategoryId = 1;
+
 public: 
 	int addTransaction(const Transaction& transaction);
 	bool updateTransaction(const Transaction& transaction);
@@ -40,7 +48,5 @@ public:
 	int getTotalExpense(const Date& from, const Date& to) const;
 
 	int getSpentForBudget(int categoryId) const;
-	int getBudgetRemaining(int categoryId) const;	
-
-private:
+	int getBudgetRemaining(int categoryId) const;
 };
