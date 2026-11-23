@@ -5,6 +5,7 @@
 #include "models/Transaction.h"
 #include "models/Category.h"
 #include "models/Budget.h"
+#include "models/Task.h"
 #include "core/TaskManager.h"
 #include "core/FinanceManager.h"
 
@@ -14,6 +15,18 @@ JsonStorage::JsonStorage(const std::string& filepath) : filepath_(filepath) {}
 
 bool JsonStorage::save(const TaskManager& tm, const FinanceManager& fm) {
     json j;
+
+    j["tasks"] = json::array();
+    for (const auto& t : tm.getAllTask()) {
+        j["tasks"].push_back({
+            {"id", t.id},
+            {"title", t.title},
+            {"description", t.description},
+            {"deadline", json::array({t.deadline.day, t.deadline.month, t.deadline.year})},
+            {"priority", static_cast<int>(t.priority)},
+            {"completed", t.completed}
+            });
+    }
 
     j["categories"] = json::array();
     for (const auto& c : fm.getAllCategories()) {
@@ -62,8 +75,21 @@ bool JsonStorage::load(TaskManager& tm, FinanceManager& fm) {
     try {
         file >> j;
     }
-    catch (const json::parse_error& e) {
+    catch (const json::parse_error&) {
         return false;
+    }
+
+    if (j.contains("tasks")) {
+        for (const auto& item : j["tasks"]) {
+            Task t;
+            t.id = item["id"];
+            t.title = item["title"];
+            t.description = item["description"];
+            t.priority = static_cast<Priority>(item["priority"].get<int>());
+            t.completed = item["completed"];
+            t.deadline = { item["deadline"][0], item["deadline"][1], item["deadline"][2] };
+            tm.addLoadedTask(t);
+        }
     }
 
     if (j.contains("categories")) {
@@ -72,7 +98,7 @@ bool JsonStorage::load(TaskManager& tm, FinanceManager& fm) {
             c.id = item["id"];
             c.name = item["name"];
             c.type = item["type"];
-
+            fm.addLoadedCategory(c);
         }
     }
 
@@ -83,9 +109,8 @@ bool JsonStorage::load(TaskManager& tm, FinanceManager& fm) {
             t.amount = item["amount"];
             t.categoryId = item["categoryId"];
             t.type = item["type"];
-
             t.date = { item["date"][0], item["date"][1], item["date"][2] };
-
+            fm.addLoadedTransaction(t);
         }
     }
 
@@ -94,9 +119,7 @@ bool JsonStorage::load(TaskManager& tm, FinanceManager& fm) {
             Budget b;
             b.categoryId = item["categoryId"];
             b.limit = item["limit"];
-
             b.period = { item["period"][0], item["period"][1], item["period"][2] };
-
             fm.setBudget(b);
         }
     }
