@@ -1,24 +1,27 @@
 #include "app.h"
-#include "ui/MainFrame.h"
+#include <FL/Fl.H>
 
-bool HelperApp::OnInit() {
-    if (!wxApp::OnInit()) return false;
+App::App() : storage_("data.json") {
+    // 1. Загружаем данные из файла
+    storage_.load(tm_, fm_);
 
-    storage_ = std::make_unique<JsonStorage>("data.json");
-
-    storage_->load(taskManager_, financeManager_);
-
-    auto* frame = new MainFrame(taskManager_, financeManager_);
-    frame->Show(true);
-
-    return true;
+    // 2. Создаём главное окно, передавая ему менеджеры и хранилище
+    window_ = new MainWindow(tm_, fm_, &storage_);
 }
 
-int HelperApp::OnExit() {
+App::~App() {
+    delete window_;
+}
 
-    if (storage_) {
-        storage_->save(taskManager_, financeManager_);
-    }
-    return wxApp::OnExit();
+int App::run(int argc, char** argv) {
+    // Показываем окно
+    window_->show(argc, argv);
 
+    // Запускаем цикл обработки событий FLTK (блокирует поток до закрытия окна)
+    int ret = Fl::run();
+
+    // После закрытия окна сохраняем данные на диск
+    storage_.save(tm_, fm_);
+
+    return ret;
 }

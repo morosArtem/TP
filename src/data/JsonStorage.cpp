@@ -1,6 +1,8 @@
-#include "JsonStorage.h"
 #include <fstream>
 #include <nlohmann/json.hpp>
+
+#include "JsonStorage.h"
+
 
 #include "models/Transaction.h"
 #include "models/Category.h"
@@ -88,7 +90,7 @@ bool JsonStorage::load(TaskManager& tm, FinanceManager& fm) {
             t.priority = static_cast<Priority>(item["priority"].get<int>());
             t.completed = item["completed"];
             t.deadline = { item["deadline"][0], item["deadline"][1], item["deadline"][2] };
-            tm.addLoadedTask(t);
+            tm.addTask(t);
         }
     }
 

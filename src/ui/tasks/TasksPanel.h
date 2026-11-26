@@ -1,20 +1,21 @@
 #pragma once
-
-#include <wx/wx.h>
-#include <wx/listctrl.h>
+#include <FL/Fl_Group.H>
+#include <FL/Fl_Browser.H>
 #include "core/TaskManager.h"
 
-class TasksPanel : public wxPanel {
+class TasksPanel : public Fl_Group {
 public:
-    TasksPanel(wxWindow* parent, TaskManager& manager);
+    TasksPanel(int x, int y, int w, int h, TaskManager& manager);
     void RefreshData();
 
 private:
-    void OnAdd(wxCommandEvent& event);
-    void OnEdit(wxCommandEvent& event);
-    void OnDelete(wxCommandEvent& event);
-    void OnComplete(wxCommandEvent& event);
-
     TaskManager& manager_;
-    wxListCtrl* list_;
+    Fl_Browser* browser_;
+
+    static void cb_add(Fl_Widget*, void* data);
+    static void cb_edit(Fl_Widget*, void* data);
+    static void cb_delete(Fl_Widget*, void* data);
+    static void cb_complete(Fl_Widget*, void* data);
+
+    int getSelectedId();
 };

@@ -1,79 +1,114 @@
 #include "TransactionDialog.h"
-#include "ui/common/Convert.h"
+#include "ui/common/FlHelpers.h"
 #include "core/Validation.h"
+#include <FL/Fl_Button.H>
+#include <FL/Fl_Box.H>
+#include <FL/fl_ask.H>
+#include <sstream>
 
-TransactionDialog::TransactionDialog(wxWindow* parent, FinanceManager& manager)
-    : wxDialog(parent, wxID_ANY, "Транзакция", wxDefaultPosition, wxSize(300, 450)), manager_(manager)
+TransactionDialog::TransactionDialog(FinanceManager& manager)
+    : Fl_Window(320, 350, "Транзакция"), manager_(manager)
 {
-    auto* sizer = new wxBoxSizer(wxVERTICAL);
+    set_modal();
+    result_.amount = 0;
+    result_.date = Task::currentDate(); // Используем текущую дату
 
-    typeRadio_ = new wxRadioBox(this, wxID_ANY, "Тип", wxDefaultPosition, wxDefaultSize,
-        { "Расход", "Доход" }, 1, wxRA_SPECIFY_COLS);
-    sizer->Add(typeRadio_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 10, 100, 25, "Тип:");
+    typeChoice_ = new Fl_Choice(120, 10, 180, 25);
+    typeChoice_->add("Расход|Доход");
+    typeChoice_->value(0); // Расход
+    typeChoice_->callback(cb_type_changed, this);
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Сумма:"), 0, wxLEFT | wxRIGHT, 10);
-    amountCtrl_ = new wxSpinCtrlDouble(this, wxID_ANY, "", wxDefaultPosition, wxDefaultSize,
-        wxSP_ARROW_KEYS, 1, 1000000000, 1, 0.01);
-    sizer->Add(amountCtrl_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 45, 100, 25, "Сумма:");
+    amountInput_ = new Fl_Input(120, 45, 180, 25);
+    amountInput_->value("0.00");
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Категория:"), 0, wxLEFT | wxRIGHT, 10);
-    categoryChoice_ = new wxChoice(this, wxID_ANY);
-    sizer->Add(categoryChoice_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 80, 100, 25, "Категория:");
+    categoryChoice_ = new Fl_Input_Choice(120, 80, 180, 25); // Изменено
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Дата:"), 0, wxLEFT | wxRIGHT, 10);
-    dateCtrl_ = new wxDatePickerCtrl(this, wxID_ANY, wxDefaultDateTime, wxDefaultPosition,
-        wxDefaultSize, wxDP_DROPDOWN | wxDP_SHOWCENTURY);
-    sizer->Add(dateCtrl_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 115, 100, 25, "Дата (ДД.ММ.ГГГГ):");
+    dateInput_ = new Fl_Input(120, 115, 180, 25);
+    dateInput_->value(dateToString(result_.date).c_str());
 
-    PopulateCategories();
-    Bind(wxEVT_RADIOBOX, [this](wxCommandEvent&) { PopulateCategories(); });
+    Fl_Button* btnSave = new Fl_Button(110, 300, 90, 30, "Сохранить");
+    btnSave->callback(cb_save, this);
 
-    auto* btnSizer = CreateStdDialogButtonSizer(wxOK | wxCANCEL);
-    sizer->Add(btnSizer, 0, wxEXPAND | wxALL, 10);
+    Fl_Button* btnCancel = new Fl_Button(210, 300, 90, 30, "Отмена");
+    btnCancel->callback([](Fl_Widget*, void* data) { ((TransactionDialog*)data)->hide(); }, this);
 
-    Bind(wxEVT_BUTTON, &TransactionDialog::OnOk, this, wxID_OK);
-    SetSizerAndFit(sizer);
+    UpdateCategories();
+    end();
 }
 
-void TransactionDialog::PopulateCategories() {
-    categoryChoice_->Clear();
-    std::string type = (typeRadio_->GetSelection() == 0) ? "expense" : "income";
-    auto categories = manager_.getCategoriesByType(type);
-    for (const auto& cat : categories) {
-        int idx = categoryChoice_->Append(Convert::ToWx(cat.name),
-            new wxStringClientData(std::to_string(cat.id)));
-        if (idx == 0) categoryChoice_->SetSelection(0);
+void TransactionDialog::cb_type_changed(Fl_Widget*, void* data) {
+    ((TransactionDialog*)data)->UpdateCategories();
+}
+
+void TransactionDialog::UpdateCategories() {
+    categoryChoice_->clear();
+    currentCategories_.clear();
+
+    std::string type = (typeChoice_->value() == 0) ? "expense" : "income";
+    currentCategories_ = manager_.getCategoriesByType(type);
+
+    for (const auto& cat : currentCategories_) {
+        categoryChoice_->add(cat.name.c_str());
+    }
+    if (!currentCategories_.empty()) {
+        categoryChoice_->value(0);
     }
 }
 
-void TransactionDialog::OnOk(wxCommandEvent&) {
-    if (categoryChoice_->GetSelection() == wxNOT_FOUND) {
-        wxMessageBox("Выберите категорию!", "Ошибка", wxOK | wxICON_ERROR);
+void TransactionDialog::cb_save(Fl_Widget*, void* data) { ((TransactionDialog*)data)->OnSave(); }
+
+void TransactionDialog::OnSave() {
+    std::string catName = categoryChoice_->value();
+    if (catName.empty()) {
+        fl_alert("Введите или выберите категорию!");
         return;
     }
 
-    result_.amount = amountCtrl_->GetValue();
-
-    std::string amountErr = Validation::validateAmount(result_.amount);
-    if (!amountErr.empty()) {
-        wxMessageBox(Convert::ToWx(amountErr), "Ошибка", wxOK | wxICON_ERROR);
+    double amount = 0.0;
+    try {
+        amount = std::stod(amountInput_->value());
+    }
+    catch (...) {
+        fl_alert("Некорректная сумма!");
         return;
     }
 
-    result_.type = (typeRadio_->GetSelection() == 0) ? "expense" : "income";
-
-    auto* clientData = static_cast<wxStringClientData*>(
-        categoryChoice_->GetClientObject(categoryChoice_->GetSelection()));
-    result_.categoryId = std::stoi(clientData->GetData().ToStdString());
-
-    result_.date = Convert::ToDate(dateCtrl_->GetValue());
-
-    if (Validation::validateDate(result_.date).empty()) {
-        EndModal(wxID_OK);
+    std::string errAmt = Validation::validateAmount(amount);
+    if (!errAmt.empty()) {
+        fl_alert("%s", errAmt.c_str());
+        return;
     }
-    else {
-        wxMessageBox("Некорректная дата", "Ошибка", wxOK | wxICON_ERROR);
+
+    Date d = stringToDate(dateInput_->value());
+    std::string errDate = Validation::validateDate(d);
+    if (!errDate.empty()) {
+        fl_alert("%s", errDate.c_str());
+        return;
     }
+
+    // Поиск ID категории по имени
+    int catId = -1;
+    for (const auto& c : currentCategories_) {
+        if (c.name == catName) { catId = c.id; break; }
+    }
+
+    std::string type = (typeChoice_->value() == 0) ? "expense" : "income";
+
+    // Если категории нет, создаем новую
+    if (catId == -1) {
+        Category newCat{ 0, catName, type };
+        catId = manager_.addCategory(newCat);
+    }
+
+    result_.amount = amount;
+    result_.date = d;
+    result_.type = type;
+    result_.categoryId = catId;
+
+    isSaved_ = true;
+    hide();
 }
-
-Transaction TransactionDialog::GetTransaction() const { return result_; }

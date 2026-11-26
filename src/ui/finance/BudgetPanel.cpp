@@ -1,95 +1,94 @@
 #include "BudgetPanel.h"
 #include "BudgetDialog.h"
-#include "ui/common/Format.h"
-#include "ui/common/Convert.h"
+#include <FL/Fl_Button.H>
+#include <FL/Fl_Box.H>
+#include <FL/fl_ask.H>
+#include <sstream>
+#include <iomanip>
 
-enum { ID_ADD = 3001, ID_EDIT, ID_DELETE };
-
-BudgetPanel::BudgetPanel(wxWindow* parent, FinanceManager& manager)
-    : wxPanel(parent), manager_(manager)
+BudgetPanel::BudgetPanel(int x, int y, int w, int h, FinanceManager& manager)
+    : Fl_Group(x, y, w, h), manager_(manager)
 {
-    auto* mainSizer = new wxBoxSizer(wxVERTICAL);
+    browser_ = new Fl_Browser(x + 10, y + 10, w - 20, h - 60);
+    browser_->type(FL_HOLD_BROWSER);
+    // browser_->column_widths("200 100 100 100"); // УДАЛЕНО
+    browser_->column_char('\t'); // Этого достаточно для колонок
 
-    list_ = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-        wxLC_REPORT | wxLC_SINGLE_SEL);
-    list_->InsertColumn(0, "Категория", wxLIST_FORMAT_LEFT, 200);
-    list_->InsertColumn(1, "Лимит", wxLIST_FORMAT_RIGHT, 120);
-    list_->InsertColumn(2, "Потрачено", wxLIST_FORMAT_RIGHT, 120);
-    list_->InsertColumn(3, "Остаток", wxLIST_FORMAT_RIGHT, 120);
-    mainSizer->Add(list_, 1, wxEXPAND | wxALL, 5);
+    int btnY = y + h - 40;
+    Fl_Button* btnSet = new Fl_Button(x + 10, btnY, 150, 30, "Установить бюджет");
+    btnSet->callback(cb_set, this);
 
-    auto* btnSizer = new wxBoxSizer(wxHORIZONTAL);
-    btnSizer->Add(new wxButton(this, ID_ADD, "Добавить"), 0, wxRIGHT, 5);
-    btnSizer->Add(new wxButton(this, ID_EDIT, "Редактировать"), 0, wxRIGHT, 5);
-    btnSizer->Add(new wxButton(this, ID_DELETE, "Удалить"), 0);
-    mainSizer->Add(btnSizer, 0, wxALIGN_RIGHT | wxALL, 5);
+    Fl_Button* btnDelete = new Fl_Button(x + 170, btnY, 100, 30, "Удалить");
+    btnDelete->callback(cb_delete, this);
 
-    SetSizer(mainSizer);
-
-    Bind(wxEVT_BUTTON, &BudgetPanel::OnAdd, this, ID_ADD);
-    Bind(wxEVT_BUTTON, &BudgetPanel::OnEdit, this, ID_EDIT);
-    Bind(wxEVT_BUTTON, &BudgetPanel::OnDelete, this, ID_DELETE);
-
+    end();
     RefreshData();
 }
 
 void BudgetPanel::RefreshData() {
-    list_->DeleteAllItems();
+    browser_->clear();
+    browser_->add("Категория\tЛимит\tПотрачено\tОстаток");
 
     auto budgets = manager_.getAllBudget();
-    long index = 0;
 
     for (const auto& b : budgets) {
         auto catOpt = manager_.getCategory(b.categoryId);
-        wxString catName = catOpt ? Convert::ToWx(catOpt->name) : wxString::Format("(id=%d)", b.categoryId);
+        std::string catName = catOpt ? catOpt->name : "Неизвестно";
 
-        long item = list_->InsertItem(index++, catName);
-        list_->SetItem(item, 1, Format::FormatMoney(b.limit));
-        list_->SetItem(item, 2, Format::FormatMoney(manager_.getSpentForBudget(b.categoryId)));
-        list_->SetItem(item, 3, Format::FormatMoney(manager_.getBudgetRemaining(b.categoryId)));
+        double spent = manager_.getSpentForBudget(b.categoryId);
+        double remaining = manager_.getBudgetRemaining(b.categoryId);
 
-        if (manager_.getBudgetRemaining(b.categoryId) < 0) {
-            list_->SetItemTextColour(item, *wxRED);
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(2);
+
+        oss << catName << "\t" << b.limit << "\t" << spent << "\t" << remaining;
+
+        // ИСПРАВЛЕНО: сначала добавляем, потом берем индекс
+        browser_->add(oss.str().c_str());
+        int line = browser_->size(); // size() возвращает индекс последней строки (начиная с 1)
+
+        browser_->data(line, (void*)(intptr_t)b.categoryId);
+    }
+}
+
+int BudgetPanel::getSelectedCategoryId() {
+    int line = browser_->value();
+    if (line <= 1) return -1; // 1 - это заголовок
+    return (int)(intptr_t)browser_->data(line);
+}
+
+void BudgetPanel::cb_set(Fl_Widget*, void* data) {
+    BudgetPanel* p = (BudgetPanel*)data;
+    int id = p->getSelectedCategoryId();
+
+    if (id == -1) {
+        BudgetDialog dlg(p->manager_);
+        dlg.show();
+        while (dlg.shown()) Fl::wait();
+        if (dlg.isSaved_) {
+            p->manager_.setBudget(dlg.GetBudget());
+            p->RefreshData();
         }
-
-        list_->SetItemData(item, b.categoryId);
+    }
+    else {
+        auto budgetOpt = p->manager_.getBudget(id);
+        if (budgetOpt) {
+            BudgetDialog dlg(p->manager_, &(*budgetOpt));
+            dlg.show();
+            while (dlg.shown()) Fl::wait();
+            if (dlg.isSaved_) {
+                p->manager_.setBudget(dlg.GetBudget());
+                p->RefreshData();
+            }
+        }
     }
 }
 
-void BudgetPanel::OnAdd(wxCommandEvent&) {
-    BudgetDialog dlg(this, manager_);
-    if (dlg.ShowModal() == wxID_OK) {
-        manager_.setBudget(dlg.GetBudget());
-        RefreshData();
+void BudgetPanel::cb_delete(Fl_Widget*, void* data) {
+    BudgetPanel* p = (BudgetPanel*)data;
+    int id = p->getSelectedCategoryId();
+    if (id != -1 && fl_choice("Удалить бюджет?", "Нет", "Да", nullptr) == 1) {
+        p->manager_.removeBudget(id);
+        p->RefreshData();
     }
-}
-
-void BudgetPanel::OnEdit(wxCommandEvent&) {
-    long item = list_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (item == -1) return;
-
-    int categoryId = list_->GetItemData(item);
-    auto budgetOpt = manager_.getBudget(categoryId);
-    if (!budgetOpt) return;
-
-    BudgetDialog dlg(this, manager_, *budgetOpt);
-    if (dlg.ShowModal() == wxID_OK) {
-        manager_.setBudget(dlg.GetBudget());
-        RefreshData();
-    }
-}
-
-void BudgetPanel::OnDelete(wxCommandEvent&) {
-    long item = list_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (item == -1) return;
-
-    int categoryId = list_->GetItemData(item);
-
-    if (wxMessageBox("Удалить бюджет этой категории?", "Подтверждение",
-            wxYES_NO | wxICON_QUESTION) != wxYES) {
-        return;
-    }
-
-    manager_.removeBudget(categoryId);
-    RefreshData();
 }

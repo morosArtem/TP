@@ -1,6 +1,6 @@
 #pragma once
-#include "../core/TaskManager.h"
-#include "../core/FinanceManager.h"
+#include "core/TaskManager.h"
+#include "core/FinanceManager.h"
 
 class IStorage {
 public:

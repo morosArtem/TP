@@ -1,104 +1,102 @@
 #include "TasksPanel.h"
 #include "TaskDialog.h"
-#include "ui/common/Format.h"
+#include "ui/common/FlHelpers.h"
+#include <FL/Fl_Button.H>
+#include <FL/fl_ask.H>
 
-enum { ID_ADD = 2001, ID_EDIT, ID_DELETE, ID_COMPLETE };
-
-TasksPanel::TasksPanel(wxWindow* parent, TaskManager& manager)
-    : wxPanel(parent), manager_(manager)
+TasksPanel::TasksPanel(int x, int y, int w, int h, TaskManager& manager)
+    : Fl_Group(x, y, w, h), manager_(manager)
 {
-    auto* mainSizer = new wxBoxSizer(wxVERTICAL);
+    browser_ = new Fl_Browser(x + 10, y + 10, w - 20, h - 60);
+    browser_->type(FL_HOLD_BROWSER);
+    browser_->column_char('\t');
 
-    list_ = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
-    list_->InsertColumn(0, "Название", wxLIST_FORMAT_LEFT, 200);
-    list_->InsertColumn(1, "Дедлайн", wxLIST_FORMAT_LEFT, 100);
-    list_->InsertColumn(2, "Приоритет", wxLIST_FORMAT_LEFT, 100);
-    list_->InsertColumn(3, "Статус", wxLIST_FORMAT_LEFT, 100);
-    mainSizer->Add(list_, 1, wxEXPAND | wxALL, 5);
+    int btnY = y + h - 40;
+    Fl_Button* btnAdd = new Fl_Button(x + 10, btnY, 90, 30, "Добавить");
+    btnAdd->callback(cb_add, this);
 
-    auto* btnSizer = new wxBoxSizer(wxHORIZONTAL);
-    btnSizer->Add(new wxButton(this, ID_ADD, "Добавить"), 0, wxRIGHT, 5);
-    btnSizer->Add(new wxButton(this, ID_EDIT, "Редактировать"), 0, wxRIGHT, 5);
-    btnSizer->Add(new wxButton(this, ID_COMPLETE, "Выполнено"), 0, wxRIGHT, 5);
-    btnSizer->Add(new wxButton(this, ID_DELETE, "Удалить"), 0);
-    mainSizer->Add(btnSizer, 0, wxALIGN_RIGHT | wxALL, 5);
+    Fl_Button* btnEdit = new Fl_Button(x + 110, btnY, 90, 30, "Изменить");
+    btnEdit->callback(cb_edit, this);
 
-    SetSizer(mainSizer);
+    Fl_Button* btnComplete = new Fl_Button(x + 210, btnY, 100, 30, "Выполнено");
+    btnComplete->callback(cb_complete, this);
 
-    Bind(wxEVT_BUTTON, &TasksPanel::OnAdd, this, ID_ADD);
-    Bind(wxEVT_BUTTON, &TasksPanel::OnEdit, this, ID_EDIT);
-    Bind(wxEVT_BUTTON, &TasksPanel::OnDelete, this, ID_DELETE);
-    Bind(wxEVT_BUTTON, &TasksPanel::OnComplete, this, ID_COMPLETE);
+    Fl_Button* btnDelete = new Fl_Button(x + 320, btnY, 90, 30, "Удалить");
+    btnDelete->callback(cb_delete, this);
 
+    end();
     RefreshData();
 }
 
 void TasksPanel::RefreshData() {
-    list_->DeleteAllItems();
+    browser_->clear();
+    browser_->add("Название\tДедлайн\tПриоритет\tСтатус");
+
     auto tasks = manager_.getAllTask();
-    long index = 0;
-
     for (const auto& t : tasks) {
-        long item = list_->InsertItem(index++, Convert::ToWx(t.title));
-        list_->SetItem(item, 1, Format::FormatDate(t.deadline));
+        std::string priority = (t.priority == Priority::High) ? "Высокий" : (t.priority == Priority::Medium ? "Средний" : "Низкий");
+        std::string status = t.completed ? "Готово" : (t.isOverdue() ? "[ПРОСРОЧЕНО]" : "В процессе");
 
-        wxString priorityStr = "Средний";
-        if (t.priority == Priority::Low) priorityStr = "Низкий";
-        else if (t.priority == Priority::High) priorityStr = "Высокий";
-        list_->SetItem(item, 2, priorityStr);
-
-        list_->SetItem(item, 3, t.completed ? "Выполнено" : "В процессе");
-
-        if (t.isOverdue() && !t.completed) {
-            list_->SetItemTextColour(item, *wxRED);
-        }
-
-        list_->SetItemData(item, t.id);
+        std::string row = t.title + "\t" + dateToString(t.deadline) + "\t" + priority + "\t" + status;
+        browser_->add(row.c_str());
+        int line = browser_->size(); // Берем индекс только что добавленной строки
+        browser_->data(line, (void*)(intptr_t)t.id);
     }
 }
 
-void TasksPanel::OnAdd(wxCommandEvent&) {
-    TaskDialog dlg(this, "Новая задача");
-    if (dlg.ShowModal() == wxID_OK) {
-        manager_.addTask(dlg.GetTask());
-        RefreshData();
+int TasksPanel::getSelectedId() {
+    int line = browser_->value();
+    if (line <= 1) return -1; // Строка 1 - заголовок
+    return (int)(intptr_t)browser_->data(line);
+}
+
+void TasksPanel::cb_add(Fl_Widget*, void* data) {
+    TasksPanel* p = (TasksPanel*)data;
+    TaskDialog dlg({ 0, "", "", Task::currentDate(), Priority::Medium, false });
+    dlg.show();
+    while (dlg.shown()) Fl::wait();
+    if (dlg.isSaved_) {
+        p->manager_.addTask(dlg.GetTask());
+        p->RefreshData();
     }
 }
 
-void TasksPanel::OnEdit(wxCommandEvent&) {
-    long item = list_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (item != -1) {
-        int id = list_->GetItemData(item);
-        auto taskOpt = manager_.getTask(id);
-        if (taskOpt) {
-            TaskDialog dlg(this, "Редактирование", *taskOpt);
-            if (dlg.ShowModal() == wxID_OK) {
-                manager_.updateTask(dlg.GetTask());
-                RefreshData();
-            }
-        }
+void TasksPanel::cb_edit(Fl_Widget*, void* data) {
+    TasksPanel* p = (TasksPanel*)data;
+    int id = p->getSelectedId();
+    if (id == -1) return;
+
+    auto taskOpt = p->manager_.getTask(id);
+    if (!taskOpt) return;
+
+    TaskDialog dlg(*taskOpt);
+    dlg.show();
+    while (dlg.shown()) Fl::wait();
+    if (dlg.isSaved_) {
+        p->manager_.updateTask(dlg.GetTask());
+        p->RefreshData();
     }
 }
 
-void TasksPanel::OnDelete(wxCommandEvent&) {
-    long item = list_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (item != -1) {
-        int id = list_->GetItemData(item);
-        manager_.removeTask(id);
-        RefreshData();
+void TasksPanel::cb_delete(Fl_Widget*, void* data) {
+    TasksPanel* p = (TasksPanel*)data;
+    int id = p->getSelectedId();
+    if (id != -1 && fl_choice("Удалить задачу?", "Нет", "Да", nullptr) == 1) {
+        p->manager_.removeTask(id);
+        p->RefreshData();
     }
 }
 
-void TasksPanel::OnComplete(wxCommandEvent&) {
-    long item = list_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (item != -1) {
-        int id = list_->GetItemData(item);
-        auto taskOpt = manager_.getTask(id);
+void TasksPanel::cb_complete(Fl_Widget*, void* data) {
+    TasksPanel* p = (TasksPanel*)data;
+    int id = p->getSelectedId();
+    if (id != -1) {
+        auto taskOpt = p->manager_.getTask(id);
         if (taskOpt) {
             Task t = *taskOpt;
             t.completed = true;
-            manager_.updateTask(t);
-            RefreshData();
+            p->manager_.updateTask(t);
+            p->RefreshData();
         }
     }
 }

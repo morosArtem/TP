@@ -1,7 +1,9 @@
-#include "FinanceManager.h"
 #include <algorithm>
 #include <stdexcept>
 #include <vector>
+
+
+#include "FinanceManager.h"
 
 namespace {
     int dateToInt(const Date& date) {

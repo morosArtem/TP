@@ -1,23 +1,24 @@
 #pragma once
+#include <FL/Fl_Window.H>
+#include <FL/Fl_Input.H>
+#include <FL/Fl_Choice.H>
+#include <FL/Fl_Check_Button.H>
+#include "models/Task.h"
 
-#include <wx/wx.h>
-#include <wx/datectrl.h>
-#include "core/models/Task.h"
-
-class TaskDialog : public wxDialog {
+class TaskDialog : public Fl_Window {
 public:
-    TaskDialog(wxWindow* parent, const wxString& title, const Task& task = Task{ 0, "", "", Date{ 1,1,2026 }, Priority::Medium, false });
-
-    Task GetTask() const;
+    TaskDialog(const Task& task);
+    Task GetTask() const { return result_; }
+    bool isSaved_ = false;
 
 private:
-    void OnOk(wxCommandEvent& event);
-
-    wxTextCtrl* titleCtrl_;
-    wxTextCtrl* descCtrl_;
-    wxDatePickerCtrl* dateCtrl_;
-    wxChoice* priorityChoice_;
-    wxCheckBox* completedCheck_;
-
     Task result_;
+    Fl_Input* titleInput_;
+    Fl_Input* descInput_;
+    Fl_Input* dateInput_;
+    Fl_Choice* priorityChoice_;
+    Fl_Check_Button* completedCheck_;
+
+    static void cb_save(Fl_Widget* w, void* data);
+    void OnSave();
 };

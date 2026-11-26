@@ -1,3 +1,6 @@
 #include "app.h"
 
-wxIMPLEMENT_APP(HelperApp);
+int main(int argc, char** argv) {
+    App application;
+    return application.run(argc, argv);
+}

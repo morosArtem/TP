@@ -1,7 +1,8 @@
 #pragma once
 
-#include "Date.h"
 #include <string>
+#include "Date.h"
+
 
 struct Transaction {
 	int id;

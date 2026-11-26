@@ -1,61 +1,67 @@
 #include "TaskDialog.h"
-#include "ui/common/Convert.h"
+#include "ui/common/FlHelpers.h"
 #include "core/Validation.h"
+#include <FL/Fl_Button.H>
+#include <FL/fl_ask.H>
+#include <FL/Fl_Box.H>
 
-TaskDialog::TaskDialog(wxWindow* parent, const wxString& title, const Task& task)
-    : wxDialog(parent, wxID_ANY, title, wxDefaultPosition, wxSize(350, 400))
-{
+TaskDialog::TaskDialog(const Task& task) : Fl_Window(320, 340, "Задача") {
     result_ = task;
-    auto* sizer = new wxBoxSizer(wxVERTICAL);
+    set_modal();
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Название задачи:"), 0, wxLEFT | wxRIGHT | wxTOP, 10);
-    titleCtrl_ = new wxTextCtrl(this, wxID_ANY, Convert::ToWx(result_.title));
-    sizer->Add(titleCtrl_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 10, 100, 25, "Название:");
+    titleInput_ = new Fl_Input(120, 10, 180, 25);
+    titleInput_->value(result_.title.c_str());
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Описание:"), 0, wxLEFT | wxRIGHT, 10);
-    descCtrl_ = new wxTextCtrl(this, wxID_ANY, Convert::ToWx(result_.description), wxDefaultPosition, wxSize(-1, 60), wxTE_MULTILINE);
-    sizer->Add(descCtrl_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 45, 100, 25, "Описание:");
+    descInput_ = new Fl_Input(120, 45, 180, 60);
+    descInput_->type(FL_MULTILINE_INPUT);
+    descInput_->value(result_.description.c_str());
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Дедлайн:"), 0, wxLEFT | wxRIGHT, 10);
-    dateCtrl_ = new wxDatePickerCtrl(this, wxID_ANY, Convert::ToWxDate(result_.deadline), wxDefaultPosition, wxDefaultSize, wxDP_DROPDOWN | wxDP_SHOWCENTURY);
-    sizer->Add(dateCtrl_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 115, 100, 25, "Дедлайн:");
+    dateInput_ = new Fl_Input(120, 115, 180, 25);
+    dateInput_->value(dateToString(result_.deadline).c_str());
 
-    sizer->Add(new wxStaticText(this, wxID_ANY, "Приоритет:"), 0, wxLEFT | wxRIGHT, 10);
-    wxArrayString choices;
-    choices.Add("Низкий");
-    choices.Add("Средний");
-    choices.Add("Высокий");
-    priorityChoice_ = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, choices);
-    priorityChoice_->SetSelection(static_cast<int>(result_.priority) - 1);
-    sizer->Add(priorityChoice_, 0, wxEXPAND | wxALL, 10);
+    new Fl_Box(10, 150, 100, 25, "Приоритет:");
+    priorityChoice_ = new Fl_Choice(120, 150, 180, 25);
+    priorityChoice_->add("Низкий|Средний|Высокий");
+    priorityChoice_->value(static_cast<int>(result_.priority) - 1);
 
-    completedCheck_ = new wxCheckBox(this, wxID_ANY, "Выполнено");
-    completedCheck_->SetValue(result_.completed);
-    sizer->Add(completedCheck_, 0, wxLEFT | wxRIGHT | wxBOTTOM, 10);
+    completedCheck_ = new Fl_Check_Button(120, 185, 150, 25, "Выполнено");
+    completedCheck_->value(result_.completed ? 1 : 0);
 
-    auto* btnSizer = CreateStdDialogButtonSizer(wxOK | wxCANCEL);
-    sizer->Add(btnSizer, 0, wxEXPAND | wxALL, 10);
+    Fl_Button* btnSave = new Fl_Button(110, 290, 90, 30, "Сохранить");
+    btnSave->callback(cb_save, this);
 
-    Bind(wxEVT_BUTTON, &TaskDialog::OnOk, this, wxID_OK);
-    SetSizerAndFit(sizer);
+    Fl_Button* btnCancel = new Fl_Button(210, 290, 90, 30, "Отмена");
+    btnCancel->callback([](Fl_Widget*, void* data) { ((TaskDialog*)data)->hide(); }, this);
+
+    end();
 }
 
-void TaskDialog::OnOk(wxCommandEvent& event) {
-    std::string title = Convert::ToStd(titleCtrl_->GetValue());
+void TaskDialog::cb_save(Fl_Widget*, void* data) { ((TaskDialog*)data)->OnSave(); }
 
-    std::string err = Validation::validateTaskTitle(title);
-    if (!err.empty()) {
-        wxMessageBox(Convert::ToWx(err), "Ошибка", wxOK | wxICON_ERROR);
+void TaskDialog::OnSave() {
+    std::string title = titleInput_->value();
+    std::string errTitle = Validation::validateTaskTitle(title);
+    if (!errTitle.empty()) {
+        fl_alert("%s", errTitle.c_str());
+        return;
+    }
+
+    Date d = stringToDate(dateInput_->value());
+    std::string errDate = Validation::validateDate(d);
+    if (!errDate.empty()) {
+        fl_alert("%s", errDate.c_str());
         return;
     }
 
     result_.title = title;
-    result_.description = Convert::ToStd(descCtrl_->GetValue());
-    result_.deadline = Convert::ToDate(dateCtrl_->GetValue());
-    result_.priority = static_cast<Priority>(priorityChoice_->GetSelection() + 1);
-    result_.completed = completedCheck_->GetValue();
+    result_.description = descInput_->value();
+    result_.deadline = d;
+    result_.priority = static_cast<Priority>(priorityChoice_->value() + 1);
+    result_.completed = (completedCheck_->value() == 1);
 
-    EndModal(wxID_OK);
+    isSaved_ = true;
+    hide();
 }
-
-Task TaskDialog::GetTask() const { return result_; }

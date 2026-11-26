@@ -1,20 +1,18 @@
 #pragma once
-
-#include <wx/wx.h>
-#include <wx/notebook.h>
+#include <FL/Fl_Window.H>
 #include "core/TaskManager.h"
 #include "core/FinanceManager.h"
-#include "ui/tasks/TasksPanel.h"
-#include "ui/finance/FinancePanel.h"
+#include "data/IStorage.h"
 
-class MainFrame : public wxFrame {
+class MainWindow : public Fl_Window {
 public:
-    MainFrame(TaskManager& tm, FinanceManager& fm);
+    MainWindow(TaskManager& tm, FinanceManager& fm, IStorage* storage);
 
 private:
-    TaskManager& taskManager_;
-    FinanceManager& financeManager_;
+    TaskManager& tm_;
+    FinanceManager& fm_;
+    IStorage* storage_;
 
-    TasksPanel* tasksPanel_;
-    FinancePanel* financePanel_;
+    // Обработчик закрытия окна
+    static void cb_close(Fl_Widget* w, void* data);
 };

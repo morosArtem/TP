@@ -1,18 +1,20 @@
 #pragma once
 
-#include <wx/string.h>
-#include <wx/datetime.h>
-#include "models/Date.h"
 #include <string>
+#include <sstream>
+#include "models/Date.h"
 
 namespace Convert {
-    inline wxString ToWx(const std::string& str) { return wxString::FromUTF8(str.c_str()); }
-    inline std::string ToStd(const wxString& str) { return std::string(str.ToUTF8()); }
-
-    inline Date ToDate(const wxDateTime& dt) {
-        return Date{ dt.GetDay(), static_cast<int>(dt.GetMonth()) + 1, dt.GetYear() };
-    }
-    inline wxDateTime ToWxDate(const Date& d) {
-        return wxDateTime(d.day, static_cast<wxDateTime::Month>(d.month - 1), d.year);
+    // Преобразование строки (например, из Fl_Input) в структуру Date
+    inline Date StringToDate(const std::string& str) {
+        Date d{ 1, 1, 2020 }; // Значение по умолчанию
+        char dot1, dot2;
+        std::istringstream iss(str);
+        if (iss >> d.day >> dot1 >> d.month >> dot2 >> d.year) {
+            if (dot1 != '.' || dot2 != '.') {
+                return { 1, 1, 2020 }; // Ошибка формата
+            }
+        }
+        return d;
     }
 }

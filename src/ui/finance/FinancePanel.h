@@ -1,19 +1,27 @@
 #pragma once
-
-#include <wx/wx.h>
-#include <wx/listctrl.h>
+#include <FL/Fl_Group.H>
+#include <FL/Fl_Browser.H>
+#include <FL/Fl_Box.H>
 #include "core/FinanceManager.h"
 
-class FinancePanel : public wxPanel {
+
+class BudgetPanel;
+
+class FinancePanel : public Fl_Group {
 public:
-    FinancePanel(wxWindow* parent, FinanceManager& manager);
+    FinancePanel(int x, int y, int w, int h, FinanceManager& manager);
     void RefreshData();
 
-private:
-    void OnAdd(wxCommandEvent& event);
-    void OnDelete(wxCommandEvent& event);
+    void setBudgetPanel(BudgetPanel* bp) { budgetPanel_ = bp; }
 
+private:
     FinanceManager& manager_;
-    wxListCtrl* list_;
-    wxStaticText* balanceLabel_;
+    Fl_Browser* browser_;
+    Fl_Box* balanceLabel_;
+    BudgetPanel* budgetPanel_ = nullptr;
+
+    static void cb_add(Fl_Widget*, void* data);
+    static void cb_delete(Fl_Widget*, void* data);
+
+    int getSelectedId();
 };

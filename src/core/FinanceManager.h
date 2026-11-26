@@ -1,12 +1,14 @@
 #pragma once
 
-#include "Budget.h"
-#include "Transaction.h"
-#include "Category.h"
-#include "Date.h"
 #include <optional>
 #include <string>
 #include <vector>
+
+
+#include "models/Budget.h"
+#include "models/Transaction.h"
+#include "models/Category.h"
+#include "models/Date.h"
 
 class FinanceManager {
 private:

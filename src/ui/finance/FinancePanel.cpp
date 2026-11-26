@@ -1,78 +1,99 @@
 #include "FinancePanel.h"
 #include "TransactionDialog.h"
-#include "ui/common/Format.h"
-#include "ui/common/Convert.h"
+#include "BudgetPanel.h"
+#include "ui/common/FlHelpers.h"
+#include <FL/Fl_Button.H>
+#include <FL/fl_ask.H>
+#include <sstream>
+#include <iomanip>
 
-enum { ID_ADD = 1001, ID_DELETE };
-
-FinancePanel::FinancePanel(wxWindow* parent, FinanceManager& manager)
-    : wxPanel(parent), manager_(manager)
+FinancePanel::FinancePanel(int x, int y, int w, int h, FinanceManager& manager)
+    : Fl_Group(x, y, w, h), manager_(manager)
 {
-    auto* mainSizer = new wxBoxSizer(wxVERTICAL);
+    balanceLabel_ = new Fl_Box(x + 10, y + 10, w - 20, 30, "Баланс: 0.00");
+    balanceLabel_->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
+    balanceLabel_->box(FL_FLAT_BOX);
+    balanceLabel_->labelfont(FL_HELVETICA_BOLD);
+    balanceLabel_->labelsize(16);
 
-    balanceLabel_ = new wxStaticText(this, wxID_ANY, "Баланс: 0");
-    mainSizer->Add(balanceLabel_, 0, wxALL, 5);
+    browser_ = new Fl_Browser(x + 10, y + 50, w - 20, h - 100);
+    browser_->type(FL_HOLD_BROWSER);
+    browser_->column_char('\t');
 
-    list_ = new wxListCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-        wxLC_REPORT | wxLC_SINGLE_SEL);
-    list_->InsertColumn(0, "Дата", wxLIST_FORMAT_LEFT, 100);
-    list_->InsertColumn(1, "Сумма", wxLIST_FORMAT_RIGHT, 120);
-    list_->InsertColumn(2, "Тип", wxLIST_FORMAT_LEFT, 100);
-    list_->InsertColumn(3, "Категория", wxLIST_FORMAT_LEFT, 150);
-    mainSizer->Add(list_, 1, wxEXPAND | wxALL, 5);
+    int btnY = y + h - 40;
+    Fl_Button* btnAdd = new Fl_Button(x + 10, btnY, 100, 30, "Добавить");
+    btnAdd->callback(cb_add, this);
 
-    auto* btnSizer = new wxBoxSizer(wxHORIZONTAL);
-    btnSizer->Add(new wxButton(this, ID_ADD, "Добавить"), 0, wxRIGHT, 5);
-    btnSizer->Add(new wxButton(this, ID_DELETE, "Удалить"), 0);
-    mainSizer->Add(btnSizer, 0, wxALIGN_RIGHT | wxALL, 5);
+    Fl_Button* btnDelete = new Fl_Button(x + 120, btnY, 100, 30, "Удалить");
+    btnDelete->callback(cb_delete, this);
 
-    SetSizer(mainSizer);
-
-    Bind(wxEVT_BUTTON, &FinancePanel::OnAdd, this, ID_ADD);
-    Bind(wxEVT_BUTTON, &FinancePanel::OnDelete, this, ID_DELETE);
-
+    end();
     RefreshData();
 }
 
 void FinancePanel::RefreshData() {
-    list_->DeleteAllItems();
+    browser_->clear();
+    browser_->add("Дата\tКатегория\tТип\tСумма");
+
     auto transactions = manager_.getAllTransaction();
-    long index = 0;
+    auto categories = manager_.getAllCategories();
+
     for (const auto& t : transactions) {
-        long item = list_->InsertItem(index++, Format::FormatDate(t.date));
-        list_->SetItem(item, 1, Format::FormatMoney(t.amount));
-        list_->SetItem(item, 2, t.type == "income" ? "Доход" : "Расход");
+        std::string catName = "Неизвестно";
+        for (const auto& c : categories) {
+            if (c.id == t.categoryId) { catName = c.name; break; }
+        }
 
-        auto catOpt = manager_.getCategory(t.categoryId);
-        list_->SetItem(item, 3, catOpt ? Convert::ToWx(catOpt->name)
-                                       : wxString::Format("(id=%d)", t.categoryId));
+        std::string type = (t.type == "income") ? "Доход" : "Расход";
 
-        if (t.type == "expense")
-            list_->SetItemTextColour(item, *wxRED);
+        std::ostringstream oss;
+        oss << std::fixed << std::setprecision(2) << t.amount;
 
-        list_->SetItemData(item, t.id);
+        std::string row = dateToString(t.date) + "\t" + catName + "\t" + type + "\t" + oss.str();
+        browser_->add(row.c_str());
+        int line = browser_->size(); // size() возвращает индекс последней строки
+        browser_->data(line, (void*)(intptr_t)t.id);
     }
-    balanceLabel_->SetLabel(Format::FormatMoney(manager_.getBalance(), "Баланс: "));
+
+    std::ostringstream bal;
+    bal << "Баланс: " << std::fixed << std::setprecision(2) << manager_.getBalance() << " руб.";
+    balanceLabel_->copy_label(bal.str().c_str());
 }
 
-void FinancePanel::OnAdd(wxCommandEvent&) {
-    TransactionDialog dlg(this, manager_);
-    if (dlg.ShowModal() == wxID_OK) {
-        manager_.addTransaction(dlg.GetTransaction());
-        RefreshData();
+int FinancePanel::getSelectedId() {
+    int line = browser_->value();
+    if (line <= 1) return -1;
+    return (int)(intptr_t)browser_->data(line);
+}
+
+void FinancePanel::cb_add(Fl_Widget*, void* data) {
+    FinancePanel* p = (FinancePanel*)data;
+    TransactionDialog dlg(p->manager_);
+    dlg.show();
+    while (dlg.shown()) Fl::wait();
+
+    if (dlg.isSaved_) {
+        p->manager_.addTransaction(dlg.GetTransaction());
+        p->RefreshData(); // Обновляем транзакции
+
+        // НОВОЕ: Обновляем бюджеты, если они открыты
+        if (p->budgetPanel_) {
+            p->budgetPanel_->RefreshData();
+        }
     }
 }
 
-void FinancePanel::OnDelete(wxCommandEvent&) {
-    long item = list_->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
-    if (item == -1) return;
+// Найди метод cb_delete и измени его:
+void FinancePanel::cb_delete(Fl_Widget*, void* data) {
+    FinancePanel* p = (FinancePanel*)data;
+    int id = p->getSelectedId();
+    if (id != -1 && fl_choice("Удалить транзакцию?", "Нет", "Да", nullptr) == 1) {
+        p->manager_.removeTransaction(id);
+        p->RefreshData(); // Обновляем транзакции
 
-    int id = list_->GetItemData(item);
-    if (wxMessageBox("Удалить транзакцию?", "Подтверждение",
-            wxYES_NO | wxICON_QUESTION) != wxYES) {
-        return;
+        // НОВОЕ: Обновляем бюджеты
+        if (p->budgetPanel_) {
+            p->budgetPanel_->RefreshData();
+        }
     }
-
-    manager_.removeTransaction(id);
-    RefreshData();
 }

@@ -1,18 +1,20 @@
 #pragma once
-
-#include <wx/wx.h>
 #include "core/TaskManager.h"
 #include "core/FinanceManager.h"
 #include "data/JsonStorage.h"
-#include <memory>
+#include "ui/MainFrame.h"
 
-class HelperApp : public wxApp {
+class App {
 public:
-    virtual bool OnInit() override;
-    virtual int OnExit() override;
+    App();
+    ~App();
+
+    // «апускает главный цикл FLTK и возвращает код выхода
+    int run(int argc, char** argv);
 
 private:
-    TaskManager taskManager_;
-    FinanceManager financeManager_;
-    std::unique_ptr<IStorage> storage_;
+    TaskManager tm_;
+    FinanceManager fm_;
+    JsonStorage storage_;
+    MainWindow* window_;
 };
