@@ -4,28 +4,26 @@
 #include <FL/Fl_Box.H>
 #include "core/FinanceManager.h"
 
-
-class BudgetPanel;
+class BudgetPanel;   // forward declaration — не тянем весь заголовок
 
 class FinancePanel : public Fl_Group {
 public:
     FinancePanel(int x, int y, int w, int h, FinanceManager& manager);
     void RefreshData();
 
+    // Связка с вкладкой «Бюджеты»: после изменения транзакций
+    // FinancePanel вызовет budgetPanel_->RefreshData().
+    // Может быть nullptr — тогда обновление бюджетов пропускается.
     void setBudgetPanel(BudgetPanel* bp) { budgetPanel_ = bp; }
-
-    void resize(int x, int y, int w, int h) override;
 
 private:
     FinanceManager& manager_;
-    Fl_Browser* browser_;
-    Fl_Box* balanceLabel_;
+    Fl_Browser* browser_;         // таблица транзакций
+    Fl_Box*     balanceLabel_;    // строка «Баланс: ...»
     BudgetPanel* budgetPanel_ = nullptr;
-
-    int widths_[5];
 
     static void cb_add(Fl_Widget*, void* data);
     static void cb_delete(Fl_Widget*, void* data);
 
-    int getSelectedId();
+    int getSelectedId();   // id транзакции или -1
 };
