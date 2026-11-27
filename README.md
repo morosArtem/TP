@@ -11,15 +11,15 @@ TP/
 │   ├── app.h / app.cpp         // Класс App, создание менеджеров, загрузка JSON (A)
 │   │
 │   ├── models/                 // Чистые структуры данных (без логики)
-│   │   ├── Date.h              // (B) Готово
-│   │   ├── Category.h          // (B) Готово
-│   │   ├── Budget.h            // (B) Готово
-│   │   ├── Transaction.h       // (B) Готово
+│   │   ├── Date.h              // (B)
+│   │   ├── Category.h          // (B)
+│   │   ├── Budget.h            // (B)
+│   │   ├── Transaction.h       // (B)
 │   │   └── Task.h              // (A)
 │   │
 │   ├── core/                   // Бизнес-логика (без wxWidgets)
-│   │   ├── Validation.h/.cpp   // (B) Готово
-│   │   ├── FinanceManager.h/.cpp // (B) Почти готово (добавить load-методы)
+│   │   ├── Validation.h/.cpp   // (B)
+│   │   ├── FinanceManager.h/.cpp // (B)
 │   │   └── TaskManager.h/.cpp  // (A)
 │   │
 │   ├── data/                   // Работа с файлами
