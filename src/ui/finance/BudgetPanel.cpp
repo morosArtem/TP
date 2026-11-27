@@ -11,8 +11,10 @@ BudgetPanel::BudgetPanel(int x, int y, int w, int h, FinanceManager& manager)
 {
     browser_ = new Fl_Browser(x + 10, y + 10, w - 20, h - 60);
     browser_->type(FL_HOLD_BROWSER);
-    // browser_->column_widths("200 100 100 100"); // УДАЛЕНО
     browser_->column_char('\t'); // Этого достаточно для колонок
+
+    widths_[0] = 200; widths_[1] = 100; widths_[2] = 100; widths_[3] = 100; widths_[4] = 0;
+    browser_->column_widths(widths_);
 
     int btnY = y + h - 40;
     Fl_Button* btnSet = new Fl_Button(x + 10, btnY, 150, 30, "Установить бюджет");
@@ -23,6 +25,17 @@ BudgetPanel::BudgetPanel(int x, int y, int w, int h, FinanceManager& manager)
 
     end();
     RefreshData();
+}
+
+void BudgetPanel::resize(int x, int y, int w, int h) {
+    Fl_Group::resize(x, y, w, h);
+    if (browser_) {
+        widths_[0] = static_cast<int>(w * 0.35);
+        widths_[1] = static_cast<int>(w * 0.20);
+        widths_[2] = static_cast<int>(w * 0.20);
+        widths_[3] = static_cast<int>(w * 0.25);
+        browser_->column_widths(widths_);
+    }
 }
 
 void BudgetPanel::RefreshData() {

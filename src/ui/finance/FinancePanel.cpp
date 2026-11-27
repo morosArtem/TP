@@ -20,16 +20,32 @@ FinancePanel::FinancePanel(int x, int y, int w, int h, FinanceManager& manager)
     browser_->type(FL_HOLD_BROWSER);
     browser_->column_char('\t');
 
+    widths_[0] = 100; widths_[1] = 200; widths_[2] = 100; widths_[3] = 100; widths_[4] = 0;
+    browser_->column_widths(widths_);
+
     int btnY = y + h - 40;
     Fl_Button* btnAdd = new Fl_Button(x + 10, btnY, 100, 30, "Добавить");
     btnAdd->callback(cb_add, this);
 
     Fl_Button* btnDelete = new Fl_Button(x + 120, btnY, 100, 30, "Удалить");
     btnDelete->callback(cb_delete, this);
-
     end();
     RefreshData();
 }
+
+void FinancePanel::resize(int x, int y, int w, int h) {
+    Fl_Group::resize(x, y, w, h); // Сначала вызываем базовый resize
+
+    if (browser_) {
+        // Распределяем ширину в процентах (например, 15%, 40%, 20%, 25%)
+        widths_[0] = static_cast<int>(w * 0.15);
+        widths_[1] = static_cast<int>(w * 0.40);
+        widths_[2] = static_cast<int>(w * 0.20);
+        widths_[3] = static_cast<int>(w * 0.25);
+        browser_->column_widths(widths_);
+    }
+}
+
 
 void FinancePanel::RefreshData() {
     browser_->clear();

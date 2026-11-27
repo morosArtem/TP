@@ -31,6 +31,8 @@ class TaskManager {
 		vector<Task> getOverdue() const;
 		vector<Task> getOverdue(const Date& today) const;
 
+		std::vector<Task> getTasksDueToday() const;
+
 		//Сортировка
 		vector<Task> getSortedByDeadline() const;
 		vector<Task> getSortedByPriority() const;

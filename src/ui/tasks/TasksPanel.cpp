@@ -11,6 +11,9 @@ TasksPanel::TasksPanel(int x, int y, int w, int h, TaskManager& manager)
     browser_->type(FL_HOLD_BROWSER);
     browser_->column_char('\t');
 
+    widths_[0] = 250; widths_[1] = 100; widths_[2] = 100; widths_[3] = 100; widths_[4] = 0;
+    browser_->column_widths(widths_);
+
     int btnY = y + h - 40;
     Fl_Button* btnAdd = new Fl_Button(x + 10, btnY, 90, 30, "Добавить");
     btnAdd->callback(cb_add, this);
@@ -26,6 +29,17 @@ TasksPanel::TasksPanel(int x, int y, int w, int h, TaskManager& manager)
 
     end();
     RefreshData();
+}
+
+void TasksPanel::resize(int x, int y, int w, int h) {
+    Fl_Group::resize(x, y, w, h);
+    if (browser_) {
+        widths_[0] = static_cast<int>(w * 0.40);
+        widths_[1] = static_cast<int>(w * 0.20);
+        widths_[2] = static_cast<int>(w * 0.20);
+        widths_[3] = static_cast<int>(w * 0.20);
+        browser_->column_widths(widths_);
+    }
 }
 
 void TasksPanel::RefreshData() {

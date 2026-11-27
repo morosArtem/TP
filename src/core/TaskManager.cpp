@@ -88,6 +88,22 @@ std::vector<Task> TaskManager::getOverdue() const {
     return getOverdue(Task::currentDate());
 }
 
+std::vector<Task> TaskManager::getTasksDueToday() const {
+    std::vector<Task> result;
+    Date today = Task::currentDate(); // Получаем сегодняшнюю дату
+
+    for (const auto& task : tasks_) {
+        // Если задача не выполнена и её дедлайн совпадает с сегодняшним днем
+        if (!task.completed &&
+            task.deadline.day == today.day &&
+            task.deadline.month == today.month &&
+            task.deadline.year == today.year) {
+            result.push_back(task);
+        }
+    }
+    return result;
+}
+
 std::vector<Task> TaskManager::getSortedByDeadline() const {
     std::vector<Task> result = tasks_;
 
